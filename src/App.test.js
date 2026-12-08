@@ -56,7 +56,7 @@ test("loads a quiz on demand and allows one answer per question", async () => {
     name: "Correct & one",
   });
   const checkButton = screen.getByRole("button", {
-    name: "Please select all 4 answers",
+    name: "Select one answer for each question",
   });
 
   fireEvent.click(firstWrongAnswer);
@@ -77,7 +77,7 @@ test("loads a quiz on demand and allows one answer per question", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Check answers" }));
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "You scored 4/4 correct answers"
+    "You answered 4 out of 4 correctly."
   );
 });
 

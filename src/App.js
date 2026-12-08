@@ -211,8 +211,9 @@ export default function App() {
                   {checked ? (
                     <div className="quiz-actions">
                       <p className="score" role="status">
-                        You scored <span className="score-number">{score}</span>/
-                        {QUESTION_COUNT} correct answers
+                        You answered{" "}
+                        <span className="score-number">{score}</span> out of{" "}
+                        {QUESTION_COUNT} correctly.
                       </p>
                       <button onClick={newGame} className="btn btn-main">
                         Play again
@@ -226,7 +227,7 @@ export default function App() {
                     >
                       {allAnswersHeld
                         ? "Check answers"
-                        : "Please select all 4 answers"}
+                        : "Select one answer for each question"}
                     </button>
                   )}
                 </div>
