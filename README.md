@@ -5,7 +5,7 @@ by the [Open Trivia Database](https://opentdb.com/).
 
 ## Requirements
 
-- Node.js 16 or later
+- Node.js 26.x
 - npm
 
 ## Getting started
