@@ -2,13 +2,14 @@ import React from "react";
 
 export default function Introduction(props) {
   return (
-    <div className="introduction">
-      <div className="app-container">
+    <section className="introduction app-container">
         <svg
           className="blobBL"
           viewBox="0 0 148 118"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          focusable="false"
         >
           <path
             fillRule="evenodd"
@@ -18,11 +19,10 @@ export default function Introduction(props) {
           />
         </svg>
         <h1 className="app-title">Quizzical</h1>
-        <h2 className="app-subtitle">
-          Test your culture with this amazing trivia
-        </h2>
-        {/* Function passed as props from App component */}
-        <button className="btn btn-main" onClick={() => props.handleClick()}>
+        <p className="app-subtitle">
+          Put your knowledge to the test with four questions from around the world.
+        </p>
+        <button className="btn btn-main" onClick={props.handleClick}>
           Start Quiz
         </button>
         <svg
@@ -30,6 +30,8 @@ export default function Introduction(props) {
           viewBox="0 0 194 197"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          focusable="false"
         >
           <path
             fillRule="evenodd"
@@ -38,7 +40,6 @@ export default function Introduction(props) {
             fill="#FFFAD1"
           />
         </svg>
-      </div>
-    </div>
+    </section>
   );
 }
