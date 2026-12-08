@@ -1,32 +1,24 @@
 import React from "react";
 
 export default function Answer(props) {
-  let answerStyle = {};
-  // Dynamically change style to answers
-  if (props.checked && props.correct) {
-    answerStyle = {
-      backgroundColor: "#94D7A2",
-      border: "none",
-    };
-  } else if (props.checked && props.heldIncorrect) {
-    answerStyle = {
-      backgroundColor: "#F8BCBC",
-      opacity: 0.5,
-      border: "none",
-    };
-  } else {
-    answerStyle = {
-      backgroundColor: props.isHeld ? "#D6DBF5" : "white",
-      cursor: "pointer",
-    };
-  }
+  const answerClassName = [
+    "answer",
+    props.isHeld && !props.checked && "answer--selected",
+    props.checked && props.correct && "answer--correct",
+    props.checked && props.heldIncorrect && "answer--incorrect",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <div
-      className="answer"
-      style={answerStyle}
+    <button
+      type="button"
+      className={answerClassName}
+      aria-pressed={props.isHeld}
+      disabled={props.checked}
       onClick={props.runHold}
-      dangerouslySetInnerHTML={{ __html: props.answer }}
-    />
+    >
+      {props.answer}
+    </button>
   );
 }

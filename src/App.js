@@ -1,267 +1,189 @@
 import React from "react";
-import Introduction from "./components/Introduction";
-import Footer from "./components/Footer";
-import Question from "./components/Question";
 import { nanoid } from "nanoid";
 import Confetti from "react-confetti";
+import Footer from "./components/Footer";
+import Introduction from "./components/Introduction";
+import Question from "./components/Question";
+
+const QUESTION_COUNT = 4;
+const API_URL = `https://opentdb.com/api.php?amount=${QUESTION_COUNT}&type=multiple`;
+
+function decodeHtml(value) {
+  const textarea = document.createElement("textarea");
+  textarea.innerHTML = value;
+  return textarea.value;
+}
+
+function shuffleAnswers(answers) {
+  const shuffledAnswers = [...answers];
+  for (let index = shuffledAnswers.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [shuffledAnswers[index], shuffledAnswers[randomIndex]] = [
+      shuffledAnswers[randomIndex],
+      shuffledAnswers[index],
+    ];
+  }
+  return shuffledAnswers;
+}
+
+function createQuestions(results) {
+  return results.map((result) => {
+    const correctAnswer = decodeHtml(result.correct_answer);
+    const answers = shuffleAnswers([
+      ...result.incorrect_answers.map(decodeHtml),
+      correctAnswer,
+    ]).map((answer) => ({
+      id: nanoid(),
+      answer,
+      correct: answer === correctAnswer,
+      isHeld: false,
+      checked: false,
+    }));
+
+    return {
+      id: nanoid(),
+      question: decodeHtml(result.question),
+      answers,
+    };
+  });
+}
 
 export default function App() {
   const [welcome, setWelcome] = React.useState(true);
+  const [hasStarted, setHasStarted] = React.useState(false);
+  const [quizId, setQuizId] = React.useState(0);
   const [questions, setQuestions] = React.useState([]);
-  const [game, setGame] = React.useState(false);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState("");
   const [score, setScore] = React.useState(0);
   const [checked, setChecked] = React.useState(false);
 
-  // Function to start game with questions'div
-  function handleClick() {
-    setWelcome((prevState) => !prevState);
-  }
-
-  // Reset all variables to start a new game
-  function newGame() {
-    setGame((prevState) => !prevState);
-    setChecked(false);
-    setScore(0);
-    setAllAnswersHeld(false);
-  }
-
-  // Fetch APIs from OPENTDB
-  // Make a new GET everytime game state change
   React.useEffect(() => {
-    const apiUrl = "https://opentdb.com/api.php?amount=4&type=multiple";
-    fetch(apiUrl)
-      .then((res) => res.json())
-      .then((data) => {
-        // data object is like:
-        //
-        // "results": [
-        //     {
-        //         "category": "Entertainment: Japanese Anime & Manga",
-        //         "type": "multiple",
-        //         "difficulty": "easy",
-        //         "question": "What was Ash Ketchum&#039;s second Pokemon?",
-        //         "correct_answer": "Caterpie",
-        //         "incorrect_answers": [
-        //             "Charmander",
-        //             "Pikachu",
-        //             "Pidgey"
-        //         ]
-        //     },
-        //    { other objects with category, type, difficulty ecc
-        //    }
-        // ]
-
-        // listOfQuestions and so question are made as results in fetch data (look at useEffect)
-        function getNewQuestions(listOfQuestions) {
-          // Create a new array which contains API results
-          const resetQuestions = listOfQuestions.map((question) => {
-            return {
-              // For every question create a new object
-              id: nanoid(),
-              question: question.question,
-              correctAnswer: question.correct_answer,
-
-              answers: settingAnswers(
-                // Shuffle answers
-                // ...question.incorrect_answers to get single answer
-                // to pass to shuffleAnswers an array like
-                // [incorrect_answers1, incorrect_answers2, incorrect_answers3, correct_answer]
-                // !IMPORTANT
-                // If you don't deconstruct question.incorrect_answers
-                // you will get an array like
-                // [incorrect_answers1incorrect_answers2incorrect_answers3, correct_answer]
-                shuffleAnswers([
-                  ...question.incorrect_answers,
-                  question.correct_answer,
-                ]),
-                // Pass to settingAnswers all the 4 shuffled answers and the correct one to compare it to them
-                // and set correct value to true to only one
-                question.correct_answer
-              ),
-            };
-          });
-          return resetQuestions;
-        }
-
-        // setQuestions with data.results after being manipulated by getNewQuestions
-        setQuestions(getNewQuestions(data.results));
-      });
-  }, [game]);
-
-  // Setup all answers (get 4 answers from listOfAnswers and 1 from correctAnswer)
-  function settingAnswers(listOfAnswers, correctAnswer) {
-    return listOfAnswers.map((answer) => {
-      return {
-        id: nanoid(),
-        isHeld: false,
-        answer: answer,
-        // Compare every answer with correctAnswer and set it to true if they are the same
-        correct: answer === correctAnswer ? true : false,
-        heldCorrect: false,
-        heldIncorrect: false,
-        checked: false,
-      };
-    });
-  }
-
-  // Fisher-Yates algorithm to shuffle (best one)
-  function shuffleAnswers(answerList) {
-    let i = answerList.length;
-    while (--i > 0) {
-      let randIndex = Math.floor(Math.random() * (i + 1));
-      [answerList[randIndex], answerList[i]] = [
-        answerList[i],
-        answerList[randIndex],
-      ];
+    if (!hasStarted) {
+      return undefined;
     }
-    return answerList;
-  }
 
-  // questions contains 4 object made up of question, answers, correct_answer and so on
-  const questionElements = questions.map((question) => {
-    return (
-      <Question
-        id={question.id}
-        key={question.id}
-        question={question.question}
-        answers={question.answers}
-        runHold={runHold}
-      />
-    );
-  });
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
 
-  // answerId and questionId are props keys'components
-  function runHold(answerId, questionId) {
-    setQuestions((prevQuestions) =>
-      prevQuestions.map((question) => {
-        // Compare question.id into questions array to props keys'components clicked questionId
-        if (question.id === questionId) {
-          // Create a new array that contains every selected answer
-          const answersList = question.answers.map((answer) => {
-            // If an answer is clicked, it will hold or unhold
-            if (answer.id === answerId || answer.isHeld) {
-              return {
-                ...answer,
-                isHeld: !answer.isHeld,
-              };
-            } else {
-              return answer;
-            }
-          });
-          return {
-            ...question,
-            answers: answersList,
-          };
-        } else {
-          return question;
+    fetch(API_URL, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("The trivia service is unavailable right now.");
+        }
+        return response.json();
+      })
+      .then((data) => {
+        if (data.response_code !== 0 || data.results?.length !== QUESTION_COUNT) {
+          throw new Error("We couldn't load a complete quiz. Please try again.");
+        }
+        setQuestions(createQuestions(data.results));
+      })
+      .catch((requestError) => {
+        if (requestError.name !== "AbortError") {
+          setError(requestError.message || "Unable to load the quiz. Please try again.");
         }
       })
-    );
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [hasStarted, quizId]);
+
+  function startQuiz() {
+    setWelcome(false);
+    setHasStarted(true);
+    setLoading(true);
   }
 
-  // Check answers selected by user
-  // questions -> question -> answers -> answer
-  function checkAnswers() {
-    setQuestions((prevQuestions) =>
-      prevQuestions.map((question) => {
-        // Store answers into checkedAnswers
-        const checkedAnswers = question.answers.map((answer) => {
-          // Answer selected by user but incorrect
-          // return same answer object but with heldIncorrect and checked values modified
-          if (answer.isHeld && !answer.correct) {
-            return {
-              ...answer,
-              heldIncorrect: true,
-              checked: true,
-            };
-            // CORRECT answer selected by user
-            // return same answer object but with heldIncorrect and checked values modified
-          } else if (answer.isHeld && answer.correct) {
-            // Increase score counter
-            setScore((prevScore) => prevScore + 1);
-            return {
-              ...answer,
-              heldCorrect: true,
-              checked: true,
-            };
-          } else {
-            // Answer NOT selected by user
-            // return same answer object but with checked value modified
-            return {
-              // Check answer even if is not checked by user
-              ...answer,
-              checked: true,
-            };
-          }
-        });
-        // When answers mapping is done, return same question object but with checkedAnswers
+  function newGame() {
+    setChecked(false);
+    setScore(0);
+    setQuestions([]);
+    setError("");
+    setLoading(true);
+    setQuizId((currentQuizId) => currentQuizId + 1);
+  }
+
+  function runHold(answerId, questionId) {
+    if (checked) {
+      return;
+    }
+
+    setQuestions((currentQuestions) =>
+      currentQuestions.map((question) => {
+        if (question.id !== questionId) {
+          return question;
+        }
+
         return {
           ...question,
-          answers: checkedAnswers,
+          answers: question.answers.map((answer) => ({
+            ...answer,
+            isHeld: answer.id === answerId && !answer.isHeld,
+          })),
         };
       })
     );
+  }
+
+  const allAnswersHeld =
+    questions.length === QUESTION_COUNT &&
+    questions.every((question) => question.answers.some((answer) => answer.isHeld));
+
+  function checkAnswers() {
+    if (!allAnswersHeld || checked) {
+      return;
+    }
+
+    const reviewedQuestions = questions.map((question) => ({
+      ...question,
+      answers: question.answers.map((answer) => ({
+        ...answer,
+        checked: true,
+        heldCorrect: answer.correct,
+        heldIncorrect: answer.isHeld && !answer.correct,
+      })),
+    }));
+
+    setScore(
+      reviewedQuestions.filter((question) =>
+        question.answers.some((answer) => answer.isHeld && answer.correct)
+      ).length
+    );
+    setQuestions(reviewedQuestions);
     setChecked(true);
   }
 
-  // State to deny users to check answers without being all selected
-  const [allAnswersHeld, setAllAnswersHeld] = React.useState(false);
-
-  React.useEffect(() => {
-    let answersHeld = [];
-
-    // questions -> question -> answers -> answer
-    //    answer = {
-    //         "id": "hnGreNlrMdnKlpRRJ_z8U",
-    //         "isHeld": false,
-    //         "answer": "Pythagoras",
-    //         "correct": false,
-    //         "heldCorrect": false,
-    //         "heldIncorrect": false,
-    //         "checked": false
-    //     }
-
-    questions.map((question) => {
-      question.answers.map((answer) => {
-        if (answer.isHeld) {
-          // if one answer in answers array has isHeld as true
-          // Push boolean value to answersHeld
-          answersHeld.push(answer.isHeld);
-
-          // Dynamically setAllAnswersHeld If answersHeld array has 4 value (so 4 selected answers) or not
-          answersHeld.length === 4
-            ? setAllAnswersHeld(true)
-            : setAllAnswersHeld(false);
-        }
-        return answer;
-      });
-      return questions;
-    });
-  }, [questions]);
-
-  let buttonStyles = {};
-  // Dynamically change style to Check answers button
-  if (!allAnswersHeld) {
-    buttonStyles = {
-      backgroundColor: "#d6dbf5",
-      color: "#293264",
-    };
-  }
+  const questionElements = questions.map((question) => (
+    <Question
+      key={question.id}
+      id={question.id}
+      question={question.question}
+      answers={question.answers}
+      runHold={runHold}
+    />
+  ));
 
   return (
     <div className="app">
       <main className="main">
         {welcome ? (
-          <Introduction handleClick={handleClick} />
+          <Introduction handleClick={startQuiz} />
         ) : (
-          <div className="app-container">
-            {/* Render confetti only if user scores 4/4 */}
-            {score === 4 && <Confetti />}
+          <section className="app-container" aria-busy={loading}>
+            {score === QUESTION_COUNT && checked && <Confetti />}
             <svg
               className="blobBL"
               viewBox="0 0 148 118"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+              focusable="false"
             >
               <path
                 fillRule="evenodd"
@@ -271,38 +193,53 @@ export default function App() {
               />
             </svg>
 
-            {questionElements}
-            <div className="btn-container">
-              {/*Display btn-container with score and new game button */}
-              {checked ? (
-                <div>
-                  <span className="score">
-                    You scored <span className="score-number">{score}</span>/4
-                    correct answers
-                  </span>
-                  <button onClick={newGame} className="btn btn-main">
-                    Play again
-                  </button>
-                </div>
-              ) : (
-                // Button disabled and with different style if all 4 answers aren't selected
-                <button
-                  disabled={!allAnswersHeld}
-                  onClick={checkAnswers}
-                  className="btn btn-main"
-                  style={buttonStyles}
-                >
-                  {allAnswersHeld
-                    ? "Check answers"
-                    : "Please select all 4 answers"}
+            {loading ? (
+              <p className="quiz-message" role="status">
+                Loading questions…
+              </p>
+            ) : error ? (
+              <div className="quiz-message" role="alert">
+                <p>{error}</p>
+                <button onClick={newGame} className="btn btn-main">
+                  Try again
                 </button>
-              )}
-            </div>
+              </div>
+            ) : (
+              <>
+                {questionElements}
+                <div className="btn-container">
+                  {checked ? (
+                    <div className="quiz-actions">
+                      <p className="score" role="status">
+                        You scored <span className="score-number">{score}</span>/
+                        {QUESTION_COUNT} correct answers
+                      </p>
+                      <button onClick={newGame} className="btn btn-main">
+                        Play again
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      disabled={!allAnswersHeld}
+                      onClick={checkAnswers}
+                      className="btn btn-main"
+                    >
+                      {allAnswersHeld
+                        ? "Check answers"
+                        : "Please select all 4 answers"}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+
             <svg
               className="blobTR"
               viewBox="0 0 194 197"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+              focusable="false"
             >
               <path
                 fillRule="evenodd"
@@ -311,10 +248,9 @@ export default function App() {
                 fill="#FFFAD1"
               />
             </svg>
-          </div>
+          </section>
         )}
       </main>
-
       <Footer />
     </div>
   );
